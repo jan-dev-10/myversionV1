@@ -1,0 +1,92 @@
+const APP_LIST_URL = "https://api.steampowered.com/ISteamApps/GetAppList/v2/";
+const APP_DETAILS_URL = "https://store.steampowered.com/api/appdetails";
+const MAX_ATTEMPTS = 20;
+
+const button = document.querySelector("#pick-button");
+const status = document.querySelector("#status");
+const name = document.querySelector("#game-name");
+const description = document.querySelector("#game-description");
+const cover = document.querySelector("#cover");
+const placeholder = document.querySelector("#placeholder");
+const storeLink = document.querySelector("#store-link");
+const resultLabel = document.querySelector("#result-label");
+
+let appIds;
+
+async function getAppIds() {
+  if (appIds) return appIds;
+
+  const response = await fetch(APP_LIST_URL);
+  if (!response.ok) {
+    throw new Error(`Steam's app catalog request failed (${response.status}).`);
+  }
+
+  const result = await response.json();
+  if (!Array.isArray(result.applist?.apps) || result.applist.apps.length === 0) {
+    throw new Error("Steam returned an empty or invalid app catalog.");
+  }
+
+  appIds = result.applist.apps.map((app) => app.appid);
+  return appIds;
+}
+
+async function getRandomGame(ids) {
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
+    const appId = ids[Math.floor(Math.random() * ids.length)];
+    const url = new URL(APP_DETAILS_URL);
+    url.searchParams.set("appids", String(appId));
+    url.searchParams.set("cc", "us");
+    url.searchParams.set("l", "en");
+
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error(`Steam's game details request failed (${response.status}).`);
+    }
+
+    const result = await response.json();
+    const app = result[String(appId)];
+    if (app?.success && app.data?.type === "game" && app.data.name) {
+      return { appId, ...app.data };
+    }
+  }
+
+  throw new Error("Couldn't find an available game after several tries. Try again.");
+}
+
+function showGame(game) {
+  name.textContent = game.name;
+  description.textContent = game.short_description || "No description is available.";
+  storeLink.href = `https://store.steampowered.com/app/${game.appId}/`;
+  storeLink.hidden = false;
+  resultLabel.textContent = "YOUR NEXT GAME";
+
+  if (game.header_image) {
+    cover.src = game.header_image;
+    cover.alt = `${game.name} cover art`;
+    cover.hidden = false;
+    placeholder.hidden = true;
+    cover.onerror = () => {
+      cover.hidden = true;
+      placeholder.hidden = false;
+    };
+  } else {
+    cover.hidden = true;
+    placeholder.hidden = false;
+  }
+}
+
+button.addEventListener("click", async () => {
+  button.disabled = true;
+  status.textContent = "Searching Steam's catalog…";
+
+  try {
+    const ids = await getAppIds();
+    const game = await getRandomGame(ids);
+    showGame(game);
+    status.textContent = "";
+  } catch (error) {
+    status.textContent = error.message || "wait for v2 if this is outdated.";
+  } finally {
+    button.disabled = false;
+  }
+});

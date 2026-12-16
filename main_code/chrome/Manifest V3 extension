@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Chrome Tab Shuffler",
+  "version": "1.0.0",
+  "description": "Shuffle the tabs in your current window while keeping pinned tabs in place.",
+  "permissions": ["tabs"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Shuffle tabs"
+  }
+}
